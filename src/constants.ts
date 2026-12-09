@@ -27,6 +27,8 @@ export const CUSTOM_DATA_ORIENT_KEY = "orientation";
 export const BPmd = 450;
 // max distnace for a select click stop - end to be considered a click
 export const SELECT_TOOL_DRAG_MIN_DISTANCE = 75;
+// min distance a press on an object must move before it drags the object
+export const SELECT_TOOL_PRESS_DRAG_THRESHOLD = 3;
 export const COLORS = {
   primary: {
     light: "#bddefb",

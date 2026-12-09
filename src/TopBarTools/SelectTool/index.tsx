@@ -11,6 +11,7 @@ import {
 import {
   COLORS,
   SELECT_TOOL_DRAG_MIN_DISTANCE,
+  SELECT_TOOL_PRESS_DRAG_THRESHOLD,
   SELECT_TOOL_ID,
 } from "../../constants";
 import {
@@ -32,6 +33,11 @@ import {
 } from "../../utils/select/utils";
 import { getSelectedDrawingObjects } from "../../utils/select/getSelectedDrawingObjects";
 import { unselectElement } from "../../utils/select/unselectElement";
+import {
+  startDrag,
+  startDragging,
+  stopDrag,
+} from "../../utils/select/dragHandler";
 import { handelResizeUndo, handleDragUndo, handleRotateUndo } from "./undo";
 import { deleteCreatedObjects, recreateDeletedObjects } from "../../utils/undo";
 import { pushActionToStack } from "../../utils/pushActionToStack";
@@ -58,15 +64,25 @@ export function alertSelected(tool: DrawingTools, ctx: ReactDrawContext) {
   }
 }
 
+const PRESS_DRAG_KEY = "pressDrag";
+type PressDrag = { start: Point; isMoving: boolean };
+
 const selectTool: DrawingTools = {
   tooltip: "Select tool",
   icon: <CursorClickIcon style={{ transform: "translate(-2px, -1px)" }} />,
   id: SELECT_TOOL_ID,
-  onDrawStart: (data) => {
+  onDrawStart: (data, ctx) => {
+    if (ctx.shouldDragOnPress && tryStartPressDrag(data, ctx)) {
+      return;
+    }
     data.containerDiv.style.border = `1px solid ${COLORS.primary.main}`;
     data.containerDiv.style.backgroundColor = COLORS.primary.light + "4d";
   },
   onDrawing(data, ctx) {
+    if (data.customData.has(PRESS_DRAG_KEY)) {
+      continuePressDrag(data, ctx);
+      return;
+    }
     setContainerRect(data);
     data.coords.splice(1);
     handleTrySelectObjects(data, ctx);
@@ -77,7 +93,11 @@ const selectTool: DrawingTools = {
     viewContainer.removeChild(data.containerDiv);
     objectsMap.delete(data.id);
     makeSureArtifactsGone('[id^="react-draw-cursor"', ctx.viewContainer);
-    tryClickObject(data, ctx);
+    if (data.customData.has(PRESS_DRAG_KEY)) {
+      stopDrag(ctx);
+    } else {
+      tryClickObject(data, ctx);
+    }
     alertSelected(selectTool, ctx);
   },
   onResize: (data) => {},
@@ -135,6 +155,44 @@ const selectTool: DrawingTools = {
 };
 
 export default selectTool;
+
+/**
+ * Returns true when the press landed on an object and a drag was started.
+ * The object being drawn is not in objectsMap until endDraw, so the hit test
+ * never finds the (hidden) selection box itself.
+ */
+function tryStartPressDrag(data: DrawingData, ctx: ReactDrawContext): boolean {
+  const start = data.coords[0];
+  const pressed = getElementsThatSatisfyPoints(ctx.objectsMap, start, start);
+  if (pressed === null) {
+    return false;
+  }
+  // this gesture doesn't use the selection box.
+  data.containerDiv.style.display = "none";
+  if (!getSelectedIdsFromFullState(ctx).includes(pressed.id)) {
+    const didPressShift = ctx.lastEvent?.shiftKey ?? false;
+    maybeClickObject(ctx, start, start, didPressShift);
+    alertSelected(selectTool, ctx);
+  }
+  const pressDrag: PressDrag = { start, isMoving: false };
+  data.customData.set(PRESS_DRAG_KEY, pressDrag);
+  return true;
+}
+
+function continuePressDrag(data: DrawingData, ctx: ReactDrawContext) {
+  const pressDrag: PressDrag = data.customData.get(PRESS_DRAG_KEY);
+  const point = data.coords[data.coords.length - 1];
+  data.coords.splice(0, data.coords.length - 1);
+  if (!pressDrag.isMoving) {
+    if (distance(point, pressDrag.start) < SELECT_TOOL_PRESS_DRAG_THRESHOLD) {
+      return;
+    }
+    pressDrag.isMoving = true;
+    // pushes the undo action only once the object actually moves.
+    startDrag(ctx, pressDrag.start);
+  }
+  startDragging(ctx, point);
+}
 
 export function deletedSelected(ctx: ReactDrawContext) {
   const state = ctx.fullState[SELECT_TOOL_ID];
