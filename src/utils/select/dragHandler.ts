@@ -9,7 +9,7 @@ import { dragDivs } from "./dragDivs";
 import { getRelativePoint, getTouchCoords } from "../utils";
 import { getBoxSize } from "..";
 
-function startDragging(ctx: ReactDrawContext, relativePoint: Point) {
+export function startDragging(ctx: ReactDrawContext, relativePoint: Point) {
   const state = ctx.fullState[SELECT_TOOL_ID];
   const prevPoint = state.prevPoint;
   //   console.log("start dragging");
@@ -29,13 +29,13 @@ function startDragging(ctx: ReactDrawContext, relativePoint: Point) {
   }
 }
 
-function startDrag(ctx: ReactDrawContext, relativePoint: Point) {
+export function startDrag(ctx: ReactDrawContext, relativePoint: Point) {
   const state = ctx.fullState[SELECT_TOOL_ID];
   state.prevPoint = relativePoint;
   pushDragToUndoStack(ctx);
 }
 
-function stopDrag(ctx: ReactDrawContext) {
+export function stopDrag(ctx: ReactDrawContext) {
   const state = ctx.fullState[SELECT_TOOL_ID];
   state.prevPoint = null;
 }
