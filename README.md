@@ -154,6 +154,7 @@ Key props on `ReactDraw`:
 - `shouldSelectAfterCreate` (optional, default true): auto-select newly created objects.
 - `isResponsive` (optional): resizes objects when the container size changes.
 - `shouldCornerResizePreserveRatio` (optional): preserve aspect ratio when resizing from corners.
+- `shouldDragOnPress` (optional, default false): with the select tool, pressing on an unselected object selects it and drags it in one gesture. Pressing on empty canvas still draws a selection box.
 - `styleComponents` (optional): map of style editors to display (color, lineWidth, opacity, fontSize).
 - `menuComponents` (optional): custom components rendered in the bottom menu.
 - `onLoad` (optional): callback with the `ReactDrawContext` when ready (good for initial load/deserialize).

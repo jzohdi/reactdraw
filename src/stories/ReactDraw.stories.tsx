@@ -76,6 +76,7 @@ const meta: Meta<typeof ReactDraw> = {
     shouldSelectAfterCreate: { control: "boolean" },
     isResponsive: { control: "boolean" },
     shouldCornerResizePreserveRatio: { control: "boolean" },
+    shouldDragOnPress: { control: "boolean" },
     id: { control: "text" },
   },
 };
@@ -109,6 +110,7 @@ export const Playground: StoryObj<typeof ReactDraw> = {
     shouldSelectAfterCreate: true,
     isResponsive: false,
     shouldCornerResizePreserveRatio: false,
+    shouldDragOnPress: false,
     styleComponents: {
       color: { order: 3, component: ColorStyle },
       background: { order: 4, component: BackgroundStyle },
@@ -117,6 +119,31 @@ export const Playground: StoryObj<typeof ReactDraw> = {
       fontSize: { order: 2, component: FontSizeStyle },
     },
     menuComponents: [ClearAllButton],
+  },
+};
+
+/**
+ * With `shouldDragOnPress`, pressing on an unselected object selects it and
+ * drags it in one gesture. Pressing on empty canvas still draws a selection box.
+ */
+export const DragOnPress: StoryObj<typeof ReactDraw> = {
+  args: {
+    drawingTools: [selectTool, squareTool, circleTool],
+    actionTools: [undoTool, redoTool],
+    shouldDragOnPress: true,
+    onLoad: (ctx: ReactDrawContext) => {
+      const [x, y] = getViewCenterPoint(ctx);
+      createCircle(ctx, {
+        pointA: [x - 170, y - 50],
+        pointB: [x - 70, y + 50],
+        toolId: circleTool.id,
+      });
+      createCircle(ctx, {
+        pointA: [x + 70, y - 50],
+        pointB: [x + 170, y + 50],
+        toolId: circleTool.id,
+      });
+    },
   },
 };
 
