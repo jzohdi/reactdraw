@@ -63,6 +63,7 @@ import type {
   Deserializers,
   ToolPropertiesMap,
 } from "../types";
+import type { SelectTool } from "../index";
 import { DownloadIcon } from "@jzohdi/jsx-icons";
 
 const meta: Meta<typeof ReactDraw> = {
@@ -117,6 +118,37 @@ export const Playground: StoryObj<typeof ReactDraw> = {
       fontSize: { order: 2, component: FontSizeStyle },
     },
     menuComponents: [ClearAllButton],
+  },
+};
+
+/**
+ * With `shouldDragOnPress` on the select tool, pressing on an unselected object
+ * selects it and drags it in one gesture. Pressing on empty canvas still draws
+ * a selection box. This story passes a copy of selectTool, so the option
+ * applies to this canvas only.
+ */
+const dragOnPressSelectTool: SelectTool = {
+  ...selectTool,
+  shouldDragOnPress: true,
+};
+
+export const DragOnPress: StoryObj<typeof ReactDraw> = {
+  args: {
+    drawingTools: [dragOnPressSelectTool, squareTool, circleTool],
+    actionTools: [undoTool, redoTool],
+    onLoad: (ctx: ReactDrawContext) => {
+      const [x, y] = getViewCenterPoint(ctx);
+      createCircle(ctx, {
+        pointA: [x - 170, y - 50],
+        pointB: [x - 70, y + 50],
+        toolId: circleTool.id,
+      });
+      createCircle(ctx, {
+        pointA: [x + 70, y - 50],
+        pointB: [x + 170, y + 50],
+        toolId: circleTool.id,
+      });
+    },
   },
 };
 
