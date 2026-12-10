@@ -54,8 +54,12 @@ import {
 
 type CallbackFn = (event: string) => void;
 
-export function alertSelected(tool: DrawingTools, ctx: ReactDrawContext) {
-  const fns = (tool.localState?.["subs"] as CallbackFn[]) ?? [];
+/**
+ * Subscribers are kept on the shared selectTool (see subscribe), so a copy of
+ * it passed to a ReactDraw still reaches them.
+ */
+export function alertSelected(ctx: ReactDrawContext) {
+  const fns = (selectTool.localState?.["subs"] as CallbackFn[]) ?? [];
   const selectedIds = getSelectedIdsFromFullState(ctx);
   if (selectedIds.length > 0) {
     fns.forEach((fn) => fn("selected"));
@@ -67,12 +71,24 @@ export function alertSelected(tool: DrawingTools, ctx: ReactDrawContext) {
 const PRESS_DRAG_KEY = "pressDrag";
 type PressDrag = { start: Point; isMoving: boolean };
 
-const selectTool: DrawingTools = {
+export type SelectTool = DrawingTools & {
+  /**
+   * When true, pressing on an unselected object selects it and drags it in
+   * one gesture. Pressing on empty canvas still draws a selection box.
+   * Read on every press from the select tool passed to that ReactDraw, so it
+   * can be changed at any time. To give one ReactDraw its own value, pass it
+   * a copy: { ...selectTool, shouldDragOnPress: true }.
+   */
+  shouldDragOnPress: boolean;
+};
+
+const selectTool: SelectTool = {
+  shouldDragOnPress: false,
   tooltip: "Select tool",
   icon: <CursorClickIcon style={{ transform: "translate(-2px, -1px)" }} />,
   id: SELECT_TOOL_ID,
   onDrawStart: (data, ctx) => {
-    if (ctx.shouldDragOnPress && tryStartPressDrag(data, ctx)) {
+    if (shouldDragOnPress(ctx) && tryStartPressDrag(data, ctx)) {
       return;
     }
     data.containerDiv.style.border = `1px solid ${COLORS.primary.main}`;
@@ -86,7 +102,7 @@ const selectTool: DrawingTools = {
     setContainerRect(data);
     data.coords.splice(1);
     handleTrySelectObjects(data, ctx);
-    alertSelected(selectTool, ctx);
+    alertSelected(ctx);
   },
   onDrawEnd(data, ctx) {
     const { objectsMap, viewContainer } = ctx;
@@ -98,7 +114,7 @@ const selectTool: DrawingTools = {
     } else {
       tryClickObject(data, ctx);
     }
-    alertSelected(selectTool, ctx);
+    alertSelected(ctx);
   },
   onResize: (data) => {},
   onUnMount(ctx) {
@@ -118,7 +134,7 @@ const selectTool: DrawingTools = {
     const objects = getSelectedDrawingObjects(selectedIds, ctx.objectsMap);
     unselectAll(objects, ctx);
     state.selectedIds = [];
-    alertSelected(selectTool, ctx);
+    alertSelected(ctx);
   },
   onKeyPress(event, ctx) {
     const keyPressed = event.key;
@@ -127,7 +143,7 @@ const selectTool: DrawingTools = {
       return;
     }
     deletedSelected(ctx);
-    alertSelected(selectTool, ctx);
+    alertSelected(ctx);
   },
   undoHandlers: {
     delete: recreateDeletedObjects,
@@ -156,6 +172,14 @@ const selectTool: DrawingTools = {
 
 export default selectTool;
 
+/** reads the option from the select tool passed to this ReactDraw. */
+function shouldDragOnPress(ctx: ReactDrawContext): boolean {
+  const tool = ctx.drawingTools.find((t) => t.id === SELECT_TOOL_ID) as
+    | SelectTool
+    | undefined;
+  return tool?.shouldDragOnPress ?? false;
+}
+
 /**
  * Returns true when the press landed on an object and a drag was started.
  * The object being drawn is not in objectsMap until endDraw, so the hit test
@@ -172,7 +196,7 @@ function tryStartPressDrag(data: DrawingData, ctx: ReactDrawContext): boolean {
   if (!getSelectedIdsFromFullState(ctx).includes(pressed.id)) {
     const didPressShift = ctx.lastEvent?.shiftKey ?? false;
     maybeClickObject(ctx, start, start, didPressShift);
-    alertSelected(selectTool, ctx);
+    alertSelected(ctx);
   }
   const pressDrag: PressDrag = { start, isMoving: false };
   data.customData.set(PRESS_DRAG_KEY, pressDrag);
@@ -207,7 +231,7 @@ export function deletedSelected(ctx: ReactDrawContext) {
   if (ctx.shouldKeepHistory) {
     pushActionToStack(resultAction, ctx);
   }
-  alertSelected(selectTool, ctx);
+  alertSelected(ctx);
 }
 
 /**

@@ -100,7 +100,6 @@ export type ReactDrawContext = {
   shouldKeepHistory: boolean;
   shouldSelectAfterCreate: boolean;
   shouldCornerResizePreserveRatio: boolean;
-  shouldDragOnPress: boolean;
   globalStyles: ToolPropertiesMap;
   selectDrawingTool: (tool: DrawingTools) => void;
   selectObject: (object: DrawingData) => void;
@@ -273,7 +272,6 @@ export type ReactDrawInnerProps = {
   menuComponents?: MenuComponent[];
   isResponsive?: boolean;
   shouldCornerResizePreserveRatio?: boolean;
-  shouldDragOnPress?: boolean;
   onLoad?: (ctx: ReactDrawContext) => void;
   contextGetter?: (ctxGetter: () => ReactDrawContext) => void;
 };

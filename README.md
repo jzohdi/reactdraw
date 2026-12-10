@@ -154,7 +154,6 @@ Key props on `ReactDraw`:
 - `shouldSelectAfterCreate` (optional, default true): auto-select newly created objects.
 - `isResponsive` (optional): resizes objects when the container size changes.
 - `shouldCornerResizePreserveRatio` (optional): preserve aspect ratio when resizing from corners.
-- `shouldDragOnPress` (optional, default false): with the select tool, pressing on an unselected object selects it and drags it in one gesture. Pressing on empty canvas still draws a selection box.
 - `styleComponents` (optional): map of style editors to display (color, lineWidth, opacity, fontSize).
 - `menuComponents` (optional): custom components rendered in the bottom menu.
 - `onLoad` (optional): callback with the `ReactDrawContext` when ready (good for initial load/deserialize).
@@ -174,6 +173,29 @@ postition?: { view: "top" | "bottom"; order?: number };
 ```
 
 > Note: tools without `postition` default to top (drawing) or bottom (action) based on their type.
+
+### Select tool options
+
+Set options on the select tool you pass to `ReactDraw`. They are read on every press, so you can change them at any time.
+
+- `shouldDragOnPress` (default false): pressing on an unselected object selects it and drags it in one gesture. Pressing on empty canvas still draws a selection box.
+
+To set an option for one `ReactDraw`, pass it a copy of `selectTool`, typed as `SelectTool`. The copy can come from props or state and be recreated on every render:
+
+```tsx
+import { selectTool, squareTool, ReactDraw, type SelectTool } from "@jzohdi/react-draw";
+
+function Canvas({ dragOnPress }: { dragOnPress: boolean }) {
+  const mySelectTool: SelectTool = { ...selectTool, shouldDragOnPress: dragOnPress };
+  return <ReactDraw drawingTools={[mySelectTool, squareTool]} actionTools={[]} />;
+}
+```
+
+Setting an option on `selectTool` itself applies to every `ReactDraw` that uses it:
+
+```ts
+selectTool.shouldDragOnPress = true;
+```
 
 ## Styling and theming
 

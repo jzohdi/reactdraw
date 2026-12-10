@@ -63,6 +63,7 @@ import type {
   Deserializers,
   ToolPropertiesMap,
 } from "../types";
+import type { SelectTool } from "../index";
 import { DownloadIcon } from "@jzohdi/jsx-icons";
 
 const meta: Meta<typeof ReactDraw> = {
@@ -76,7 +77,6 @@ const meta: Meta<typeof ReactDraw> = {
     shouldSelectAfterCreate: { control: "boolean" },
     isResponsive: { control: "boolean" },
     shouldCornerResizePreserveRatio: { control: "boolean" },
-    shouldDragOnPress: { control: "boolean" },
     id: { control: "text" },
   },
 };
@@ -110,7 +110,6 @@ export const Playground: StoryObj<typeof ReactDraw> = {
     shouldSelectAfterCreate: true,
     isResponsive: false,
     shouldCornerResizePreserveRatio: false,
-    shouldDragOnPress: false,
     styleComponents: {
       color: { order: 3, component: ColorStyle },
       background: { order: 4, component: BackgroundStyle },
@@ -123,14 +122,20 @@ export const Playground: StoryObj<typeof ReactDraw> = {
 };
 
 /**
- * With `shouldDragOnPress`, pressing on an unselected object selects it and
- * drags it in one gesture. Pressing on empty canvas still draws a selection box.
+ * With `shouldDragOnPress` on the select tool, pressing on an unselected object
+ * selects it and drags it in one gesture. Pressing on empty canvas still draws
+ * a selection box. This story passes a copy of selectTool, so the option
+ * applies to this canvas only.
  */
+const dragOnPressSelectTool: SelectTool = {
+  ...selectTool,
+  shouldDragOnPress: true,
+};
+
 export const DragOnPress: StoryObj<typeof ReactDraw> = {
   args: {
-    drawingTools: [selectTool, squareTool, circleTool],
+    drawingTools: [dragOnPressSelectTool, squareTool, circleTool],
     actionTools: [undoTool, redoTool],
-    shouldDragOnPress: true,
     onLoad: (ctx: ReactDrawContext) => {
       const [x, y] = getViewCenterPoint(ctx);
       createCircle(ctx, {

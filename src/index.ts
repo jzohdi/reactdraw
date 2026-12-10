@@ -5,6 +5,7 @@ export {
   default as selectTool,
   deletedSelected,
 } from "./TopBarTools/SelectTool";
+export type { SelectTool } from "./TopBarTools/SelectTool";
 export { default as squareTool, makeSquareDiv } from "./TopBarTools/SquareTool";
 export { default as circleTool, makeCircleDiv } from "./TopBarTools/CircleTool";
 export {

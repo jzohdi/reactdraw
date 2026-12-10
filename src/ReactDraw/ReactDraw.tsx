@@ -94,7 +94,6 @@ export default function ReactDraw({
   shouldSelectAfterCreate = true,
 	isResponsive = false,
 	shouldCornerResizePreserveRatio = false,
-	shouldDragOnPress = false,
   styleComponents,
   menuComponents = [],
 	onLoad,
@@ -111,6 +110,10 @@ export default function ReactDraw({
   const undoStack = useRef<ActionObject[]>([]);
   const redoStack = useRef<ActionObject[]>([]);
   const objectToSelect = useRef<DrawingData | null>(null);
+  // the canvas listeners only rebind when the tool changes, so the context
+  // reads drawingTools through this ref to see the latest prop.
+  const drawingToolsRef = useRef(drawingTools);
+  drawingToolsRef.current = drawingTools;
   const globalStyles = useRef<ToolPropertiesMap>(
     setupGlobalStyles(drawingTools)
   );
@@ -178,7 +181,7 @@ export default function ReactDraw({
 	ctx.fullState[SELECT_TOOL_ID].selectedIds = [data.id]
     selectElement(data, ctx);
     updateBottomToolDisplayMap();
-    alertSelected(getToolById(drawingTools, SELECT_TOOL_ID), ctx);
+    alertSelected(ctx);
   };
 
   const getReactDrawContext = (viewC?: HTMLDivElement): ReactDrawContext => {
@@ -189,13 +192,12 @@ export default function ReactDraw({
       objectsMap: renderedElementsMap.current,
       lastEvent: latestEvent.current,
       prevMousePosition: previousMousePos,
-      drawingTools: drawingTools,
+      drawingTools: drawingToolsRef.current,
       fullState,
       undoStack: undoStack.current,
       redoStack: redoStack.current,
       shouldKeepHistory,
 			shouldCornerResizePreserveRatio,
-			shouldDragOnPress,
       selectDrawingTool: handleSelectDrawingTool,
       selectObject,
       shouldSelectAfterCreate,
