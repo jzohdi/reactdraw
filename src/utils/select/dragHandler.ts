@@ -38,6 +38,7 @@ function startDrag(ctx: ReactDrawContext, relativePoint: Point) {
 function stopDrag(ctx: ReactDrawContext) {
   const state = ctx.fullState[SELECT_TOOL_ID];
   state.prevPoint = null;
+  ctx.objectChanges.alert();
 }
 
 /**

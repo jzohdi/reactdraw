@@ -39,6 +39,7 @@ function startRotate(ctx: ReactDrawContext, relativePoint: Point) {
 function stopRotate(ctx: ReactDrawContext) {
   const state = ctx.fullState[SELECT_TOOL_ID];
   state.prevPoint = null;
+  ctx.objectChanges.alert();
 }
 
 export default function addHandlersToRotateButton(
