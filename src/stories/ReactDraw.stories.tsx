@@ -57,6 +57,7 @@ import type {
   ActionTools,
   DrawingTools,
   MenuComponent,
+  ObjectChangeEvent,
   ReactDrawContext,
   ReactDrawProps,
   Serializers,
@@ -146,6 +147,50 @@ export const DragOnPress: StoryObj<typeof ReactDraw> = {
       createCircle(ctx, {
         pointA: [x + 70, y - 50],
         pointB: [x + 170, y + 50],
+        toolId: circleTool.id,
+      });
+    },
+  },
+};
+
+/**
+ * `onDrawingObjectChange` is called when an edit is finished, with the type of
+ * change and every object that changed. Draw, drag, resize, undo or delete
+ * something to see the events it sends.
+ */
+function ObjectChangesWrapper(args: ReactDrawProps) {
+  const [events, setEvents] = useState<string[]>([]);
+
+  const handleObjectChange = (event: ObjectChangeEvent) => {
+    const ids = event.objects.map((o) => o.containerDiv.id).join(", ");
+    setEvents((prev) => [`${event.type}: ${ids}`, ...prev].slice(0, 15));
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 10 }}>
+      <ReactDraw {...args} onDrawingObjectChange={handleObjectChange} />
+      <div style={{ width: 300, fontFamily: "monospace", fontSize: 12 }}>
+        <div>Latest object changes:</div>
+        <ol id="object-changes" style={{ paddingLeft: 20 }}>
+          {events.map((event, i) => (
+            <li key={events.length - i}>{event}</li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+export const ObjectChanges: StoryObj<typeof ReactDraw> = {
+  render: (args) => <ObjectChangesWrapper {...args} />,
+  args: {
+    ...Playground.args,
+    // what is put on the canvas in onLoad is the starting point, so no event is sent for it.
+    onLoad: (ctx: ReactDrawContext) => {
+      const [x, y] = getViewCenterPoint(ctx);
+      createCircle(ctx, {
+        pointA: [x - 50, y - 50],
+        pointB: [x + 50, y + 50],
         toolId: circleTool.id,
       });
     },

@@ -158,6 +158,7 @@ Key props on `ReactDraw`:
 - `menuComponents` (optional): custom components rendered in the bottom menu.
 - `onLoad` (optional): callback with the `ReactDrawContext` when ready (good for initial load/deserialize).
 - `contextGetter` (optional): receive a getter function to access the live `ReactDrawContext` from outside.
+- `onDrawingObjectChange` (optional): called when objects are added, deleted or changed. See [Object changes](#object-changes).
 - `styles`, `classNames` (optional): customize built-in UI via style/className maps.
 - `id` (optional, default "main"): unique identifier for the drawing area.
 
@@ -196,6 +197,36 @@ Setting an option on `selectTool` itself applies to every `ReactDraw` that uses 
 ```ts
 selectTool.shouldDragOnPress = true;
 ```
+
+### Object changes
+
+`onDrawingObjectChange` is called when an edit is finished, for example on mouse up after a drag and not while dragging. Use it to sync the canvas somewhere else or to announce changes to screen readers, without watching the DOM.
+
+```tsx
+<ReactDraw
+  drawingTools={[selectTool, squareTool]}
+  actionTools={[undoTool, redoTool]}
+  onDrawingObjectChange={(event) => {
+    // ei: { type: "move", objects: [DrawingData, DrawingData] }
+    console.log(event.type, event.objects.map((o) => o.id));
+  }}
+/>
+```
+
+- `type`: `"add" | "delete" | "text" | "style" | "rotate" | "resize" | "move" | "layer"`.
+- `objects`: every object that changed in this way. Deleted objects are still included.
+
+The event says what happened to the objects, not which button was pressed. Undoing a drag is a `move`, undoing a delete is an `add` and duplicating is an `add`. An edit that changes objects in more than one way sends one event per type.
+
+It works for any tool, including your own, because ReactDraw does not ask tools what they changed. It compares the objects to how they were after the previous edit. This covers the toolbars, the keyboard, undo/redo, style changes, menu components and anything done through `contextGetter`.
+
+Outside of React, or from inside a tool, subscribe through the context:
+
+```ts
+const unsubscribe = ctx.objectChanges.subscribe((event) => { /* ... */ });
+```
+
+If you change objects somewhere ReactDraw can't see, like your own `window` event listener, call `ctx.objectChanges.alert()` when you are done. Otherwise the change is reported together with the next edit.
 
 ## Styling and theming
 

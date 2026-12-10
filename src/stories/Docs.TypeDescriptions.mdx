@@ -19,8 +19,17 @@ type ReactDrawProps = {
   id: string;
   styleComponents?: StyleComponents;
   menuComponents?: MenuComponent[];
+  onDrawingObjectChange?: ObjectChangeListener;
   styles?: StylesObject;
   classNames?: ClassNamesObject;
+};
+
+type ObjectChangeListener = (event: ObjectChangeEvent) => void;
+
+// sent when an edit is finished, with every object that changed in this way
+type ObjectChangeEvent = {
+  type: "add" | "delete" | "text" | "style" | "rotate" | "resize" | "move" | "layer";
+  objects: DrawingData[];
 };
 
 type LayoutOption = "default" | LayoutAbsolute | "fit";
