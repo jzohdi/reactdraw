@@ -11,7 +11,6 @@ import {
 import {
   COLORS,
   SELECT_TOOL_DRAG_MIN_DISTANCE,
-  SELECT_TOOL_PRESS_DRAG_THRESHOLD,
   SELECT_TOOL_ID,
 } from "../../constants";
 import {
@@ -33,11 +32,7 @@ import {
 } from "../../utils/select/utils";
 import { getSelectedDrawingObjects } from "../../utils/select/getSelectedDrawingObjects";
 import { unselectElement } from "../../utils/select/unselectElement";
-import {
-  startDrag,
-  startDragging,
-  stopDrag,
-} from "../../utils/select/dragHandler";
+import { startFrameDrag } from "../../utils/select/dragHandler";
 import { handelResizeUndo, handleDragUndo, handleRotateUndo } from "./undo";
 import { deleteCreatedObjects, recreateDeletedObjects } from "../../utils/undo";
 import { pushActionToStack } from "../../utils/pushActionToStack";
@@ -68,8 +63,8 @@ export function alertSelected(ctx: ReactDrawContext) {
   }
 }
 
+// set on the drawing data when the press was passed on to the select frame drag
 const PRESS_DRAG_KEY = "pressDrag";
-type PressDrag = { start: Point; isMoving: boolean };
 
 export type SelectTool = DrawingTools & {
   /**
@@ -96,7 +91,6 @@ const selectTool: SelectTool = {
   },
   onDrawing(data, ctx) {
     if (data.customData.has(PRESS_DRAG_KEY)) {
-      continuePressDrag(data, ctx);
       return;
     }
     setContainerRect(data);
@@ -109,9 +103,7 @@ const selectTool: SelectTool = {
     viewContainer.removeChild(data.containerDiv);
     objectsMap.delete(data.id);
     makeSureArtifactsGone('[id^="react-draw-cursor"', ctx.viewContainer);
-    if (data.customData.has(PRESS_DRAG_KEY)) {
-      stopDrag(ctx);
-    } else {
+    if (!data.customData.has(PRESS_DRAG_KEY)) {
       tryClickObject(data, ctx);
     }
     alertSelected(ctx);
@@ -181,9 +173,12 @@ function shouldDragOnPress(ctx: ReactDrawContext): boolean {
 }
 
 /**
- * Returns true when the press landed on an object and a drag was started.
- * The object being drawn is not in objectsMap until endDraw, so the hit test
- * never finds the (hidden) selection box itself.
+ * If the press landed on an object, select it (when it isn't already) and
+ * pass the press on to the select frame drag, the same one that runs when
+ * dragging an object that is already selected. Returns false if nothing was
+ * pressed, so the selection box is used as normal.
+ * Note: the object being drawn is not in objectsMap until endDraw, so the
+ * selection box itself is never found here.
  */
 function tryStartPressDrag(data: DrawingData, ctx: ReactDrawContext): boolean {
   const start = data.coords[0];
@@ -191,31 +186,17 @@ function tryStartPressDrag(data: DrawingData, ctx: ReactDrawContext): boolean {
   if (pressed === null) {
     return false;
   }
-  // this gesture doesn't use the selection box.
+  // the selection box is not used for this press.
   data.containerDiv.style.display = "none";
+  data.customData.set(PRESS_DRAG_KEY, true);
   if (!getSelectedIdsFromFullState(ctx).includes(pressed.id)) {
     const didPressShift = ctx.lastEvent?.shiftKey ?? false;
     maybeClickObject(ctx, start, start, didPressShift);
     alertSelected(ctx);
   }
-  const pressDrag: PressDrag = { start, isMoving: false };
-  data.customData.set(PRESS_DRAG_KEY, pressDrag);
+  const isTouch = !!ctx.lastEvent && "touches" in ctx.lastEvent;
+  startFrameDrag(ctx, start, isTouch ? "touch" : "mouse");
   return true;
-}
-
-function continuePressDrag(data: DrawingData, ctx: ReactDrawContext) {
-  const pressDrag: PressDrag = data.customData.get(PRESS_DRAG_KEY);
-  const point = data.coords[data.coords.length - 1];
-  data.coords.splice(0, data.coords.length - 1);
-  if (!pressDrag.isMoving) {
-    if (distance(point, pressDrag.start) < SELECT_TOOL_PRESS_DRAG_THRESHOLD) {
-      return;
-    }
-    pressDrag.isMoving = true;
-    // pushes the undo action only once the object actually moves.
-    startDrag(ctx, pressDrag.start);
-  }
-  startDragging(ctx, point);
 }
 
 export function deletedSelected(ctx: ReactDrawContext) {
