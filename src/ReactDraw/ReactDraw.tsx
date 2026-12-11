@@ -40,6 +40,7 @@ import {
 } from "../utils/select/utils";
 import { getSelectedDrawingObjects } from "../utils/select/getSelectedDrawingObjects";
 import { pushActionToStack } from "../utils/pushActionToStack";
+import { makeObjectChanges } from "../utils/objectChanges";
 import { AlertMessage } from "../Alerts";
 import { alertSelected } from "../TopBarTools/SelectTool";
 
@@ -98,6 +99,8 @@ export default function ReactDraw({
   menuComponents = [],
 	onLoad,
 	contextGetter,
+	onDrawingObjectChange,
+	objectChangeDebounceMs = 100,
 }: ReactDrawInnerProps): ReactElement<any, any> {
   const drawingAreaRef = useRef<HTMLDivElement>(null);
   const [currentDrawingTool, setCurrentDrawingTool] = useState(drawingTools[0]);
@@ -114,6 +117,16 @@ export default function ReactDraw({
   // reads drawingTools through this ref to see the latest prop.
   const drawingToolsRef = useRef(drawingTools);
   drawingToolsRef.current = drawingTools;
+  // lives outside of react state, object changes never cause a render.
+  const objectChanges = useRef(
+    makeObjectChanges(renderedElementsMap.current, () => drawingToolsRef.current)
+  );
+  // read through refs for the same reason as drawingTools above.
+  const onDrawingObjectChangeRef = useRef(onDrawingObjectChange);
+  onDrawingObjectChangeRef.current = onDrawingObjectChange;
+  const objectChangeDebounceMsRef = useRef(objectChangeDebounceMs);
+  objectChangeDebounceMsRef.current = objectChangeDebounceMs;
+  const outsideAlertTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const globalStyles = useRef<ToolPropertiesMap>(
     setupGlobalStyles(drawingTools)
   );
@@ -149,7 +162,21 @@ export default function ReactDraw({
 		if (onLoad) {
 			onLoad(getReactDrawContext())
 		}
+    // whatever onLoad put on the canvas is the starting point, not a change.
+    objectChanges.current.reset();
+    const unsubscribe = objectChanges.current.subscribe((event) => {
+      onDrawingObjectChangeRef.current?.(event);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(outsideAlertTimer.current);
+    };
   }, []);
+
+  // tells the object change listeners what changed since the last time this was called.
+  const alertObjectChanges = () => {
+    objectChanges.current.alert();
+  };
 
   useEffect(() => {
     if (currentDrawingTool.id === SELECT_TOOL_ID) {
@@ -201,7 +228,8 @@ export default function ReactDraw({
       selectDrawingTool: handleSelectDrawingTool,
       selectObject,
       shouldSelectAfterCreate,
-	  globalStyles: globalStyles.current
+	  globalStyles: globalStyles.current,
+      objectChanges: objectChanges.current,
     };
   };
 
@@ -212,6 +240,7 @@ export default function ReactDraw({
     if (currentDrawingTool.onKeyPress) {
       currentDrawingTool.onKeyPress(e, getReactDrawContext());
       updateBottomToolDisplayMap();
+      alertObjectChanges();
     }
   }
 
@@ -273,6 +302,7 @@ export default function ReactDraw({
     );
     currentDrawingTool.onDrawEnd(currentDrawingData, getReactDrawContext());
     updateBottomToolDisplayMap();
+    alertObjectChanges();
   }
 
   useEffect(() => {
@@ -334,6 +364,8 @@ export default function ReactDraw({
     container.addEventListener("touchcancel", endDrawTouch, { passive: true});
     container.addEventListener("touchend", endDrawTouch, { passive: true});
     container.addEventListener("mouseleave", endDrawMouse);
+    // ei: done typing in a text object.
+    container.addEventListener("focusout", alertObjectChanges);
     window.addEventListener("keydown", alertToolOfKeydown);
 
     return () => {
@@ -345,6 +377,7 @@ export default function ReactDraw({
       container.removeEventListener("touchcancel", endDrawTouch);
       container.removeEventListener("touchend", endDrawTouch);
       container.removeEventListener("mouseleave", endDrawMouse);
+      container.removeEventListener("focusout", alertObjectChanges);
       window.removeEventListener("keydown", alertToolOfKeydown);
       // avoid leaks. ex: if unmount while select tool, there would be leaked dom event handlers
       // container b/c ref will be gone
@@ -384,6 +417,8 @@ export default function ReactDraw({
 						newPoint: [newLeft, newTop]})			
 				})
 				responsiveSize.current = { width: newWidth, height: newHeight}; 		
+				// the objects were scaled to fit the container, nothing was edited.
+				objectChanges.current.reset();
 		}
 		const { viewContainer } = getReactDrawContext();
 		if (!viewContainer) {
@@ -428,6 +463,23 @@ export default function ReactDraw({
     const ctx = getReactDrawContext();
     cb(ctx);
     updateBottomToolDisplayMap();
+    alertObjectChanges();
+  };
+
+  /**
+   * The context for code outside of ReactDraw (contextGetter and menu components).
+   * There is no way to know if that code changes objects or when it is done,
+   * so check a moment after the last time the context was asked for. Waiting
+   * keeps code that asks many times (ei: every frame while something is being
+   * dragged) from sending the edit before it is finished.
+   */
+  const getContextForOutside = () => {
+    clearTimeout(outsideAlertTimer.current);
+    outsideAlertTimer.current = setTimeout(
+      alertObjectChanges,
+      objectChangeDebounceMsRef.current
+    );
+    return getReactDrawContext();
   };
 
   /**
@@ -463,8 +515,8 @@ export default function ReactDraw({
       }
       return undefined;
     });
-    // TODO: notify
 	  pushStyleUpdateToStack(allActions, ctx);
+    alertObjectChanges();
     return allActions;
   };
 
@@ -485,7 +537,7 @@ export default function ReactDraw({
 
 	useEffect(() => {
 		if (contextGetter) {
-			contextGetter(getReactDrawContext)
+			contextGetter(getContextForOutside)
 		}	
 	}, [])
 	
@@ -527,7 +579,7 @@ export default function ReactDraw({
 		  }
 		  >
 			{menuComponents.map((MenuItem, i) => {
-				return <MenuItem key={i} getContext={getReactDrawContext}/>
+				return <MenuItem key={i} getContext={getContextForOutside}/>
 			})}
 		  </BottomToolBar>
       )}

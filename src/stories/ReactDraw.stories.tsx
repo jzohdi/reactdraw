@@ -57,6 +57,7 @@ import type {
   ActionTools,
   DrawingTools,
   MenuComponent,
+  ObjectChangeEvent,
   ReactDrawContext,
   ReactDrawProps,
   Serializers,
@@ -64,7 +65,7 @@ import type {
   ToolPropertiesMap,
 } from "../types";
 import type { SelectTool } from "../index";
-import { DownloadIcon } from "@jzohdi/jsx-icons";
+import { CheckCircleIcon, DownloadIcon } from "@jzohdi/jsx-icons";
 
 const meta: Meta<typeof ReactDraw> = {
   title: "ReactDraw",
@@ -77,6 +78,7 @@ const meta: Meta<typeof ReactDraw> = {
     shouldSelectAfterCreate: { control: "boolean" },
     isResponsive: { control: "boolean" },
     shouldCornerResizePreserveRatio: { control: "boolean" },
+    objectChangeDebounceMs: { control: "number" },
     id: { control: "text" },
   },
 };
@@ -149,6 +151,97 @@ export const DragOnPress: StoryObj<typeof ReactDraw> = {
         toolId: circleTool.id,
       });
     },
+  },
+};
+
+/**
+ * `onDrawingObjectChange` is called when an edit is finished, with the type of
+ * change and every object that changed. Draw, drag, resize, undo or delete
+ * something to see the events it sends.
+ */
+function ObjectChangesWrapper(args: ReactDrawProps) {
+  const [events, setEvents] = useState<string[]>([]);
+
+  const handleObjectChange = (event: ObjectChangeEvent) => {
+    const ids = event.objects.map((o) => o.containerDiv.id).join(", ");
+    setEvents((prev) => [`${event.type}: ${ids}`, ...prev].slice(0, 15));
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 10 }}>
+      <ReactDraw {...args} onDrawingObjectChange={handleObjectChange} />
+      <div style={{ width: 300, fontFamily: "monospace", fontSize: 12 }}>
+        <div>Latest object changes:</div>
+        <ol id="object-changes" style={{ paddingLeft: 20 }}>
+          {events.map((event, i) => (
+            <li key={events.length - i}>{event}</li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+export const ObjectChanges: StoryObj<typeof ReactDraw> = {
+  render: (args) => <ObjectChangesWrapper {...args} />,
+  args: {
+    ...Playground.args,
+    // what is put on the canvas in onLoad is the starting point, so no event is sent for it.
+    onLoad: (ctx: ReactDrawContext) => {
+      const [x, y] = getViewCenterPoint(ctx);
+      createCircle(ctx, {
+        pointA: [x - 50, y - 50],
+        pointB: [x + 50, y + 50],
+        toolId: circleTool.id,
+      });
+    },
+  },
+};
+
+/**
+ * A tool of your own can add a type of change with `getChangeSnapshot`. The
+ * checkbox tool keeps `checked` in customData, which is not one of the things
+ * that are compared by default. Draw a checkbox with the first tool, then
+ * press the check button in the bottom bar to see a `checked` event.
+ */
+const checkboxTool: DrawingTools = {
+  ...squareTool,
+  id: "checkbox-tool",
+  tooltip: "Checkbox tool",
+  icon: <CheckCircleIcon />,
+  getChangeSnapshot: (data) => ({
+    checked: data.customData.get("checked") ?? false,
+  }),
+};
+
+// ReactDraw compares the objects after every action tool, so this does not
+// call ctx.objectChanges.alert() or say what it changed.
+const checkTool: ActionTools = {
+  id: "check-tool",
+  tooltip: "Check or uncheck",
+  icon: <CheckCircleIcon />,
+  getDisplayMode: (ctx) =>
+    getSelectedObjects(ctx).some((o) => o.toolId === checkboxTool.id)
+      ? "show"
+      : "disabled",
+  handleContext(ctx) {
+    for (const data of getSelectedObjects(ctx)) {
+      if (data.toolId !== checkboxTool.id || !data.element) {
+        continue;
+      }
+      const checked = !data.customData.get("checked");
+      data.customData.set("checked", checked);
+      data.element.style.backgroundColor = checked ? "#7bc67b" : "transparent";
+    }
+  },
+};
+
+export const ObjectChangesCustomTool: StoryObj<typeof ReactDraw> = {
+  render: (args) => <ObjectChangesWrapper {...args} />,
+  args: {
+    ...Playground.args,
+    drawingTools: [selectTool, checkboxTool, squareTool, circleTool],
+    actionTools: [checkTool, undoTool, redoTool, trashTool],
   },
 };
 
