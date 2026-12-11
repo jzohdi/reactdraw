@@ -51,7 +51,8 @@ type CallbackFn = (event: string) => void;
 
 /**
  * Subscribers are kept on the shared selectTool (see subscribe), so a copy of
- * it passed to a ReactDraw still reaches them.
+ * it passed to a ReactDraw still reaches them. They stay until the function
+ * that subscribe returned is called, a ReactDraw going away does not remove them.
  */
 export function alertSelected(ctx: ReactDrawContext) {
   const fns = (selectTool.localState?.["subs"] as CallbackFn[]) ?? [];
@@ -113,9 +114,6 @@ const selectTool: SelectTool = {
     for (const object of Object.values(ctx.objectsMap)) {
       unselectElement(object, ctx);
     }
-    if (selectTool.localState?.["subs"]) {
-      selectTool.localState["subs"] = [];
-    }
   },
   onUnPickTool(ctx) {
     const state = ctx.fullState[SELECT_TOOL_ID];
@@ -152,13 +150,13 @@ const selectTool: SelectTool = {
     resize: handelResizeUndo,
   },
   subscribe(callback) {
-    if (!selectTool.localState) {
-      selectTool.localState = {};
-    }
-    if (!selectTool.localState?.["subs"]) {
-      selectTool.localState["subs"] = [];
-    }
-    selectTool.localState["subs"].push(callback);
+    const state = (selectTool.localState ??= {});
+    // a new array each time and not push/splice, so a callback that
+    // unsubscribes while the callbacks are being called does not skip the next.
+    state["subs"] = [...(state["subs"] ?? []), callback];
+    return () => {
+      state["subs"] = state["subs"].filter((fn: CallbackFn) => fn !== callback);
+    };
   },
 };
 

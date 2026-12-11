@@ -222,7 +222,11 @@ export type DrawingTools = BaseTool & {
     [key: keyof ToolPropertiesMap]: UpdateStyleHandler;
   };
   cursor?: string;
-  subscribe?: (callback: (event: string) => void) => void;
+  /**
+   * Returns a function that removes the callback. Tools of your own may
+   * return nothing.
+   */
+  subscribe?: (callback: (event: string) => void) => (() => void) | void;
   localState?: { [key: string]: any };
 };
 
