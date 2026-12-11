@@ -123,6 +123,7 @@ export default function ReactDraw({
   // read through a ref for the same reason as drawingTools above.
   const onDrawingObjectChangeRef = useRef(onDrawingObjectChange);
   onDrawingObjectChangeRef.current = onDrawingObjectChange;
+  const outsideAlertTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const globalStyles = useRef<ToolPropertiesMap>(
     setupGlobalStyles(drawingTools)
   );
@@ -160,9 +161,13 @@ export default function ReactDraw({
 		}
     // whatever onLoad put on the canvas is the starting point, not a change.
     objectChanges.current.reset();
-    return objectChanges.current.subscribe((event) => {
+    const unsubscribe = objectChanges.current.subscribe((event) => {
       onDrawingObjectChangeRef.current?.(event);
     });
+    return () => {
+      unsubscribe();
+      clearTimeout(outsideAlertTimer.current);
+    };
   }, []);
 
   // tells the object change listeners what changed since the last time this was called.
@@ -460,11 +465,14 @@ export default function ReactDraw({
 
   /**
    * The context for code outside of ReactDraw (contextGetter and menu components).
-   * There is no way to know when that code is done changing objects, so check
-   * once whatever asked for the context has finished running.
+   * There is no way to know if that code changes objects or when it is done,
+   * so check a moment after the last time the context was asked for. Waiting
+   * keeps code that asks many times (ei: every frame while something is being
+   * dragged) from sending the edit before it is finished.
    */
   const getContextForOutside = () => {
-    queueMicrotask(alertObjectChanges);
+    clearTimeout(outsideAlertTimer.current);
+    outsideAlertTimer.current = setTimeout(alertObjectChanges, 100);
     return getReactDrawContext();
   };
 

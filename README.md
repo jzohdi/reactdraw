@@ -218,7 +218,7 @@ selectTool.shouldDragOnPress = true;
 
 The event says what happened to the objects, not which button was pressed. Undoing a drag is a `move`, undoing a delete is an `add` and duplicating is an `add`. An edit that changes objects in more than one way sends one event per type.
 
-ReactDraw does not ask tools what they changed. It compares the objects to how they were after the previous edit, looking at which objects exist and each object's text, `style`, rotation, size, position and z-index. The comparison is done after anything from the toolbars, the keyboard, undo/redo, style changes and menu components, and after code that called the `contextGetter` getter is done running.
+ReactDraw does not ask tools what they changed. It compares the objects to how they were after the previous edit, looking at which objects exist and each object's text, `style`, rotation, size, position and z-index. The comparison is done after anything from the toolbars, the keyboard, undo/redo, style changes and menu components, and a moment (100ms) after the `contextGetter` getter was last called.
 
 An object that changed in more than one way since the last comparison is reported once, as the first of these that changed: text, style, rotate, resize, move, layer.
 
@@ -250,6 +250,7 @@ If you change objects somewhere ReactDraw can't see, call `ctx.objectChanges.ale
 
 - a tool's own event listeners, ei: a `window` listener.
 - anything that happens later than the code that asked for the context, ei: after an `await`, in a timeout or when a message arrives from a server.
+- code that calls the getter all the time, ei: every frame. The comparison waits until the getter has not been called for a moment, so it would never be done.
 
 ```ts
 const ctx = getContext();
