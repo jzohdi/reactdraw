@@ -78,6 +78,7 @@ const meta: Meta<typeof ReactDraw> = {
     shouldSelectAfterCreate: { control: "boolean" },
     isResponsive: { control: "boolean" },
     shouldCornerResizePreserveRatio: { control: "boolean" },
+    objectChangeDebounceMs: { control: "number" },
     id: { control: "text" },
   },
 };

@@ -100,6 +100,7 @@ export default function ReactDraw({
 	onLoad,
 	contextGetter,
 	onDrawingObjectChange,
+	objectChangeDebounceMs = 100,
 }: ReactDrawInnerProps): ReactElement<any, any> {
   const drawingAreaRef = useRef<HTMLDivElement>(null);
   const [currentDrawingTool, setCurrentDrawingTool] = useState(drawingTools[0]);
@@ -120,9 +121,11 @@ export default function ReactDraw({
   const objectChanges = useRef(
     makeObjectChanges(renderedElementsMap.current, () => drawingToolsRef.current)
   );
-  // read through a ref for the same reason as drawingTools above.
+  // read through refs for the same reason as drawingTools above.
   const onDrawingObjectChangeRef = useRef(onDrawingObjectChange);
   onDrawingObjectChangeRef.current = onDrawingObjectChange;
+  const objectChangeDebounceMsRef = useRef(objectChangeDebounceMs);
+  objectChangeDebounceMsRef.current = objectChangeDebounceMs;
   const outsideAlertTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const globalStyles = useRef<ToolPropertiesMap>(
     setupGlobalStyles(drawingTools)
@@ -472,7 +475,10 @@ export default function ReactDraw({
    */
   const getContextForOutside = () => {
     clearTimeout(outsideAlertTimer.current);
-    outsideAlertTimer.current = setTimeout(alertObjectChanges, 100);
+    outsideAlertTimer.current = setTimeout(
+      alertObjectChanges,
+      objectChangeDebounceMsRef.current
+    );
     return getReactDrawContext();
   };
 

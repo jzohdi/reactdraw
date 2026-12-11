@@ -20,6 +20,8 @@ type ReactDrawProps = {
   styleComponents?: StyleComponents;
   menuComponents?: MenuComponent[];
   onDrawingObjectChange?: ObjectChangeListener;
+  // ms to wait before checking for changes made by code outside of ReactDraw, default 100
+  objectChangeDebounceMs?: number;
   styles?: StylesObject;
   classNames?: ClassNamesObject;
 };

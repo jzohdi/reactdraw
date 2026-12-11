@@ -159,6 +159,7 @@ Key props on `ReactDraw`:
 - `onLoad` (optional): callback with the `ReactDrawContext` when ready (good for initial load/deserialize).
 - `contextGetter` (optional): receive a getter function to access the live `ReactDrawContext` from outside.
 - `onDrawingObjectChange` (optional): called when objects are added, deleted or changed. See [Object changes](#object-changes).
+- `objectChangeDebounceMs` (optional, default 100): how long to wait after code outside of ReactDraw last asked for the context before checking if it changed any objects. See [Changing objects from outside](#changing-objects-from-outside).
 - `styles`, `classNames` (optional): customize built-in UI via style/className maps.
 - `id` (optional, default "main"): unique identifier for the drawing area.
 
@@ -218,7 +219,7 @@ selectTool.shouldDragOnPress = true;
 
 The event says what happened to the objects, not which button was pressed. Undoing a drag is a `move`, undoing a delete is an `add` and duplicating is an `add`. An edit that changes objects in more than one way sends one event per type.
 
-ReactDraw does not ask tools what they changed. It compares the objects to how they were after the previous edit, looking at which objects exist and each object's text, `style`, rotation, size, position and z-index. The comparison is done after anything from the toolbars, the keyboard, undo/redo, style changes and menu components, and a moment (100ms) after the `contextGetter` getter was last called.
+ReactDraw does not ask tools what they changed. It compares the objects to how they were after the previous edit, looking at which objects exist and each object's text, `style`, rotation, size, position and z-index. The comparison is done after anything from the toolbars, the keyboard, undo/redo, style changes and menu components, and a moment (100ms, see `objectChangeDebounceMs`) after the `contextGetter` getter was last called.
 
 An object that changed in more than one way since the last comparison is reported once, as the first of these that changed: text, style, rotate, resize, move, layer.
 
@@ -251,6 +252,8 @@ If you change objects somewhere ReactDraw can't see, call `ctx.objectChanges.ale
 - a tool's own event listeners, ei: a `window` listener.
 - anything that happens later than the code that asked for the context, ei: after an `await`, in a timeout or when a message arrives from a server.
 - code that calls the getter all the time, ei: every frame. The comparison waits until the getter has not been called for a moment, so it would never be done.
+
+How long it waits is the `objectChangeDebounceMs` prop (default 100). Make it longer if your code reads the context less often than that during a drag and you get a `move` before the drag is finished. Make it shorter to hear about your own changes sooner, with 0 it is right after the code that asked for the context.
 
 ```ts
 const ctx = getContext();

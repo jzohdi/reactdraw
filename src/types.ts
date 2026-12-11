@@ -330,6 +330,13 @@ export type ReactDrawInnerProps = {
   onLoad?: (ctx: ReactDrawContext) => void;
   contextGetter?: (ctxGetter: () => ReactDrawContext) => void;
   onDrawingObjectChange?: ObjectChangeListener;
+  /**
+   * How long to wait (in ms) after code outside of ReactDraw last asked for
+   * the context (contextGetter, menu components) before checking if it changed
+   * any objects. Default 100. Only for that check, edits made with the tools
+   * are sent as soon as they are finished.
+   */
+  objectChangeDebounceMs?: number;
 };
 
 export type StylesObject = {
