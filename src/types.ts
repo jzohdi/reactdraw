@@ -127,9 +127,11 @@ export type ObjectChangeType =
  * Sent when an edit is finished (ei: on mouse up after a drag, not while
  * dragging). objects has every object that changed in this way.
  * An edit that changes objects in more than one way sends one event per type.
+ * type can also be one that a tool added with getChangeSnapshot.
  */
 export type ObjectChangeEvent = {
-  type: ObjectChangeType;
+  // (string & {}) instead of string so that editors still suggest the built in types.
+  type: ObjectChangeType | (string & {});
   objects: DrawingData[];
 };
 export type ObjectChangeListener = (event: ObjectChangeEvent) => void;
@@ -141,7 +143,7 @@ export type ObjectChanges = {
    * Does nothing if no object changed, so it is always safe to call.
    * ReactDraw calls this after a tool or action is done. Only call it yourself
    * after changing objects somewhere ReactDraw can't see, like in your own
-   * window event listeners.
+   * window event listeners or after an await.
    */
   alert: () => void;
   /** Takes the objects as they are now as the starting point, without telling the listeners. */
@@ -200,6 +202,16 @@ export type DrawingTools = BaseTool & {
   //   onUndo?: (action: ActionObject, ctx: ReactDrawContext) => ActionObject;
   //   onRedo?: (action: ActionObject, ctx: ReactDrawContext) => ActionObject;
   onDuplicate?: (newData: DrawingData, ctx: ReactDrawContext) => DrawingData;
+  /**
+   * Only needed if the tool changes its objects in a way that
+   * onDrawingObjectChange does not see on its own, ei: a value in customData
+   * or what is inside of the element. Each key is a type of change and is sent
+   * as the event's type when its value is not the same (===) as it was after
+   * the previous edit, so give strings, numbers or booleans and the same keys
+   * every time. ei: (data) => ({ locked: data.customData.get("locked") })
+   * These are checked before the built in types.
+   */
+  getChangeSnapshot?: (data: DrawingData) => { [changeType: string]: unknown };
   undoHandlers?: {
     [action: ActionKey]: UndoHandler;
   };

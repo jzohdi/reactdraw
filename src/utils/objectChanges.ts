@@ -2,6 +2,8 @@ import { getBoxSize } from ".";
 import {
   DrawingData,
   DrawingDataMap,
+  DrawingTools,
+  ObjectChangeEvent,
   ObjectChangeListener,
   ObjectChanges,
   ObjectChangeType,
@@ -11,6 +13,8 @@ import { getRotateFromDiv } from "./select/getRotateFromDiv";
 // what is remembered about an object between checks
 type ObjectSnapshot = {
   object: DrawingData;
+  // what the object's tool wants compared, see getChangeSnapshot in DrawingTools.
+  fromTool: { [type: string]: unknown };
   text: string;
   style: string;
   rotate: number;
@@ -20,7 +24,7 @@ type ObjectSnapshot = {
   top: number;
   zIndex: string;
 };
-type SnapshotKey = Exclude<keyof ObjectSnapshot, "object">;
+type SnapshotKey = Exclude<keyof ObjectSnapshot, "object" | "fromTool">;
 
 // An object that changed in more than one way is reported as the first type
 // that matches. ei: resizing from the top left corner also changes top and
@@ -42,10 +46,25 @@ const CHANGE_TYPES: [ObjectChangeType, SnapshotKey[]][] = [
  * and utils change the objects the same as always and alert() works out the
  * rest by comparing. If alert() is not called after an edit, the edit is not
  * lost, it is reported together with the next one.
+ *
+ * A tool that keeps something on its objects that is not compared here can
+ * add to the comparison with getChangeSnapshot. The tools are given as a
+ * function because the drawingTools prop can change.
  */
-export function makeObjectChanges(objectsMap: DrawingDataMap): ObjectChanges {
+export function makeObjectChanges(
+  objectsMap: DrawingDataMap,
+  getDrawingTools: () => DrawingTools[]
+): ObjectChanges {
   const listeners = new Set<ObjectChangeListener>();
-  let snapshots = takeSnapshots(objectsMap);
+  const takeSnapshots = () => {
+    const tools = getDrawingTools();
+    const snapshots = new Map<string, ObjectSnapshot>();
+    for (const object of objectsMap.values()) {
+      snapshots.set(object.id, takeSnapshot(object, tools));
+    }
+    return snapshots;
+  };
+  let snapshots = takeSnapshots();
 
   return {
     subscribe(listener) {
@@ -56,9 +75,9 @@ export function makeObjectChanges(objectsMap: DrawingDataMap): ObjectChanges {
     },
     alert() {
       const previous = snapshots;
-      snapshots = takeSnapshots(objectsMap);
-      const changes = new Map<ObjectChangeType, DrawingData[]>();
-      const addChange = (type: ObjectChangeType, object: DrawingData) => {
+      snapshots = takeSnapshots();
+      const changes = new Map<ObjectChangeEvent["type"], DrawingData[]>();
+      const addChange = (type: ObjectChangeEvent["type"], object: DrawingData) => {
         const objects = changes.get(type) ?? [];
         objects.push(object);
         changes.set(type, objects);
@@ -80,24 +99,19 @@ export function makeObjectChanges(objectsMap: DrawingDataMap): ObjectChanges {
       }
     },
     reset() {
-      snapshots = takeSnapshots(objectsMap);
+      snapshots = takeSnapshots();
     },
   };
 }
 
-function takeSnapshots(objectsMap: DrawingDataMap) {
-  const snapshots = new Map<string, ObjectSnapshot>();
-  for (const object of objectsMap.values()) {
-    snapshots.set(object.id, takeSnapshot(object));
-  }
-  return snapshots;
-}
-
-function takeSnapshot(object: DrawingData): ObjectSnapshot {
+function takeSnapshot(object: DrawingData, tools: DrawingTools[]): ObjectSnapshot {
   const div = object.containerDiv;
   const { left, top, width, height } = getBoxSize(object);
+  // not getToolById, the object's tool may not be one of the tools anymore.
+  const tool = tools.find((t) => t.id === object.toolId);
   return {
     object,
+    fromTool: tool?.getChangeSnapshot?.(object) ?? {},
     text: object.element?.textContent ?? "",
     // zIndex is kept out of the style so that a layer change is not a style change.
     style: JSON.stringify({ ...object.style, zIndex: undefined }),
@@ -113,7 +127,15 @@ function takeSnapshot(object: DrawingData): ObjectSnapshot {
 function getChangeType(
   before: ObjectSnapshot,
   current: ObjectSnapshot
-): ObjectChangeType | null {
+): ObjectChangeEvent["type"] | null {
+  // the tool's own types are first, it knows best what it did to its object.
+  for (const type of Object.keys(current.fromTool)) {
+    // a type that was not there before is from a change of the drawingTools
+    // prop and not from an edit.
+    if (type in before.fromTool && before.fromTool[type] !== current.fromTool[type]) {
+      return type;
+    }
+  }
   for (const [type, keys] of CHANGE_TYPES) {
     if (keys.some((key) => before[key] !== current[key])) {
       return type;

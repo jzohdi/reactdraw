@@ -117,7 +117,9 @@ export default function ReactDraw({
   const drawingToolsRef = useRef(drawingTools);
   drawingToolsRef.current = drawingTools;
   // lives outside of react state, object changes never cause a render.
-  const objectChanges = useRef(makeObjectChanges(renderedElementsMap.current));
+  const objectChanges = useRef(
+    makeObjectChanges(renderedElementsMap.current, () => drawingToolsRef.current)
+  );
   // read through a ref for the same reason as drawingTools above.
   const onDrawingObjectChangeRef = useRef(onDrawingObjectChange);
   onDrawingObjectChangeRef.current = onDrawingObjectChange;

@@ -28,7 +28,8 @@ type ObjectChangeListener = (event: ObjectChangeEvent) => void;
 
 // sent when an edit is finished, with every object that changed in this way
 type ObjectChangeEvent = {
-  type: "add" | "delete" | "text" | "style" | "rotate" | "resize" | "move" | "layer";
+  // or a type that a tool added with getChangeSnapshot
+  type: "add" | "delete" | "text" | "style" | "rotate" | "resize" | "move" | "layer" | string;
   objects: DrawingData[];
 };
 

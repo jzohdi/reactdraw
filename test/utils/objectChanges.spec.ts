@@ -3,6 +3,7 @@ import { makeObjectChanges } from "../../src/utils/objectChanges";
 import {
   DrawingData,
   DrawingDataMap,
+  DrawingTools,
   ObjectChangeEvent,
 } from "../../src/types";
 
@@ -38,13 +39,27 @@ function makeObject(id: string): DrawingData {
 }
 
 function setup(...ids: string[]) {
+  return setupWithTools([], ...ids);
+}
+
+function setupWithTools(tools: DrawingTools[], ...ids: string[]) {
   const objectsMap: DrawingDataMap = new Map();
   const objects = ids.map((id) => makeObject(id));
   objects.forEach((o) => objectsMap.set(o.id, o));
-  const objectChanges = makeObjectChanges(objectsMap);
+  const objectChanges = makeObjectChanges(objectsMap, () => tools);
   const events: ObjectChangeEvent[] = [];
   const unsubscribe = objectChanges.subscribe((event) => events.push(event));
   return { objectsMap, objects, objectChanges, events, unsubscribe };
+}
+
+// a tool that keeps something on its objects that is not compared by default.
+function makeLockTool(id: string) {
+  return {
+    id,
+    getChangeSnapshot: (data: DrawingData) => ({
+      locked: data.customData.get("locked") ?? false,
+    }),
+  } as unknown as DrawingTools;
 }
 
 function summary(events: ObjectChangeEvent[]) {
@@ -168,6 +183,77 @@ describe("object changes", function () {
     objectChanges.reset();
     objectChanges.alert();
     assert.deepEqual(events, []);
+  });
+
+  it("should alert a type of change that the tool added", function () {
+    const { objects, objectChanges, events } = setupWithTools(
+      [makeLockTool("test-tool")],
+      "a",
+      "b"
+    );
+    objects[0].customData.set("locked", true);
+    objectChanges.alert();
+    objectChanges.alert();
+    assert.deepEqual(summary(events), [["locked", ["a"]]]);
+  });
+
+  it("should alert the tool's type first, even if the object also moved", function () {
+    const { objects, objectChanges, events } = setupWithTools(
+      [makeLockTool("test-tool")],
+      "a"
+    );
+    objects[0].customData.set("locked", true);
+    objects[0].containerDiv.style.left = "50px";
+    objectChanges.alert();
+    assert.deepEqual(summary(events), [["locked", ["a"]]]);
+  });
+
+  it("should still alert the built in types for a tool that added its own", function () {
+    const { objects, objectChanges, events } = setupWithTools(
+      [makeLockTool("test-tool")],
+      "a"
+    );
+    objects[0].containerDiv.style.left = "50px";
+    objectChanges.alert();
+    assert.deepEqual(summary(events), [["move", ["a"]]]);
+  });
+
+  it("should only ask the tool that made the object", function () {
+    const { objects, objectChanges, events } = setupWithTools(
+      [makeLockTool("other-tool")],
+      "a"
+    );
+    objects[0].customData.set("locked", true);
+    objectChanges.alert();
+    assert.deepEqual(events, []);
+  });
+
+  it("should see a tool that was given after the start", function () {
+    // ei: the drawingTools prop changed
+    const tools: DrawingTools[] = [];
+    const { objectsMap, objectChanges, events } = setupWithTools(tools);
+    tools.push(makeLockTool("test-tool"));
+    const added = makeObject("a");
+    objectsMap.set("a", added);
+    objectChanges.alert();
+    added.customData.set("locked", true);
+    objectChanges.alert();
+    assert.deepEqual(summary(events), [
+      ["add", ["a"]],
+      ["locked", ["a"]],
+    ]);
+  });
+
+  it("should not alert the objects of a tool that was given after the start", function () {
+    // nothing was edited, there is only something new to compare from now on.
+    const tools: DrawingTools[] = [];
+    const { objects, objectChanges, events } = setupWithTools(tools, "a");
+    tools.push(makeLockTool("test-tool"));
+    objectChanges.alert();
+    assert.deepEqual(events, []);
+    objects[0].customData.set("locked", true);
+    objectChanges.alert();
+    assert.deepEqual(summary(events), [["locked", ["a"]]]);
   });
 
   it("should stop alerting a listener that unsubscribed", function () {
