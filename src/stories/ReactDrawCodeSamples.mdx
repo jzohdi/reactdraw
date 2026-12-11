@@ -240,7 +240,9 @@ function ExternalControlsWrapper(args: ReactDrawProps) {
   const handleUpdateStyles = (key: keyof ToolPropertiesMap, value: string) =>
     updateSelectedObjectsStyle(getCtx(), key, value);
 
-  if (selectTool.subscribe) selectTool.subscribe(handleSelectedToolEvent);
+  // subscribe gives back a function that removes the callback, useEffect
+  // calls it when this component goes away.
+  useEffect(() => selectTool.subscribe?.(handleSelectedToolEvent), []);
 
   return (
     <div>

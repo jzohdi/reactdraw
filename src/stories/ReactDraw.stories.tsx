@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   circleTool,
@@ -422,7 +422,9 @@ function ExternalControlsWrapper(args: ReactDrawProps) {
   const handleUpdateStyles = (key: keyof ToolPropertiesMap, value: string) =>
     updateSelectedObjectsStyle(getCtx(), key, value);
 
-  if (selectTool.subscribe) selectTool.subscribe(handleSelectedToolEvent);
+  // subscribe gives back a function that removes the callback, useEffect
+  // calls it when this component goes away.
+  useEffect(() => selectTool.subscribe?.(handleSelectedToolEvent), []);
 
   return (
     <div>
